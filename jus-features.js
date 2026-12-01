@@ -1,5 +1,5 @@
 /*
- * JUS MUSIC - FEATURES ADD-ON (v2.9)   file: jus-features.js
+ * JUS MUSIC - FEATURES ADD-ON (v2.10)   file: jus-features.js
  *
  * REPLACES the earlier jus-features.js (same file name, new content).
  *
@@ -387,21 +387,69 @@
     { id: "rose", name: "Rose", bg: "#0f070a", ac: "#ff4d8d" },
     { id: "amoled", name: "Pure black", bg: "#000000", ac: "#ffffff" }
   ];
+
+  /* 15 extra themes from the Jus Music UI kit.
+     [name, key, background, panel, panel 2, text, muted text, accent, text on accent, border] */
+  var KIT = [
+    ["Solar", "solar", "#0c0c0c", "#171717", "#242424", "#ffffff", "#b5b5b5", "#ffd400", "#111111", "#343434"],
+    ["Rose Garden", "rose", "#1a1015", "#24171e", "#34232c", "#fff3f7", "#c3aab5", "#ff91b7", "#30151f", "#46303b"],
+    ["Lavender", "lavender", "#14111d", "#1e192a", "#2b243a", "#f8f4ff", "#b9accd", "#c3a5ff", "#211334", "#403352"],
+    ["Forest", "forest", "#0d1511", "#142019", "#203127", "#eef8ef", "#a8bcae", "#a9d78a", "#122015", "#2d4234"],
+    ["Sunset", "sunset", "#1a100d", "#251914", "#36251b", "#fff4e9", "#c6aa96", "#ffae68", "#351d0c", "#4a3425"],
+    ["Ocean", "ocean", "#0b1318", "#111f27", "#1b303a", "#effaff", "#a5bdc8", "#70e0e8", "#092329", "#29434e"],
+    ["Midnight Mono", "mono", "#090909", "#131313", "#202020", "#fafafa", "#aaaaaa", "#f5f5f5", "#111111", "#303030"],
+    ["Arctic", "arctic", "#edf2f6", "#ffffff", "#e3eaf0", "#18232c", "#647380", "#477fca", "#ffffff", "#d2dce5"],
+    ["Sakura", "sakura", "#fff4f7", "#ffffff", "#ffe5ee", "#3a2630", "#8c6978", "#ec78a6", "#ffffff", "#f1cbd9"],
+    ["Black Gold", "gold", "#100f0c", "#1c1912", "#2b2518", "#f9f4e8", "#b9ad91", "#d7b45a", "#211b0b", "#403823"],
+    ["Cloud", "cloud", "#f2f7fb", "#ffffff", "#e6f1f8", "#233746", "#718899", "#69aee6", "#102a3d", "#d7e6f0"],
+    ["Ruby", "ruby", "#160d10", "#211317", "#321b22", "#fff0f2", "#c2a0a6", "#f16b83", "#350e17", "#472630"],
+    ["Autumn", "autumn", "#18120d", "#251b12", "#35271a", "#fff4e6", "#c1a58a", "#d98a43", "#2d1808", "#493422"],
+    ["Daisy", "daisy", "#f4f7ec", "#ffffff", "#e7efdb", "#2b3828", "#78856e", "#e7c74d", "#423609", "#dce6d2"],
+    ["Galaxy", "galaxy", "#100e1b", "#1a1728", "#28223d", "#f5f0ff", "#b0a4cc", "#a88aff", "#24143e", "#3b3158"]
+  ];
+  function hexRgb(h) {
+    h = String(h).replace("#", "");
+    if (h.length === 3) h = h.replace(/./g, function (c) { return c + c; });
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function lumOf(h) { var c = hexRgb(h); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
+  function shadeHex(h, f) {   // f < 0 darker, f > 0 lighter
+    var c = hexRgb(h).map(function (v) { return Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))); });
+    return "#" + c.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
+  }
+  function relLum(h) {
+    var c = hexRgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrastOf(a, b) { var x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // text on accent buttons: keep the kit's colour unless it is hard to read, then use black or white
+  function onAccent(accent, preferred) {
+    if (contrastOf(preferred, accent) >= 3) return preferred;
+    return contrastOf("#111111", accent) >= contrastOf("#ffffff", accent) ? "#111111" : "#ffffff";
+  }
+  KIT.forEach(function (k) {
+    THEMES.push({ id: "k-" + k[1], name: k[0], bg: k[2], ac: k[7], light: lumOf(k[2]) > 0.5, kit: k });
+  });
+  function kitCss() {
+    return KIT.map(function (k) {
+      var a = hexRgb(k[7]).join(","), b = hexRgb(k[2]).join(",");
+      return "html.th-k-" + k[1] + ",body.th-k-" + k[1] + "{--bg:" + k[2] + ";--surface:" + k[3] + ";--surface-2:" + k[4] +
+        ";--surface-3:" + k[9] + ";--text:" + k[5] + ";--text-soft:" + k[6] + ";--border:" + k[9] + ";--accent:" + k[7] +
+        ";--accent-2:" + shadeHex(k[7], -0.16) + ";--acc:" + a + ";--hdr:" + b + ";--on-acc:" + onAccent(k[7], k[8]) + "}";
+    }).join("\n");
+  }
   var themeId = "purple";
 
   function applyTheme(id) {
     var th = THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0];
     id = th.id; themeId = id;
     var b = document.body, h = document.documentElement;
-    ["th-yellow", "th-blue", "th-green", "th-rose", "th-amoled", "themed"].forEach(function (c) {
-      b.classList.remove(c); h.classList.remove(c);
-    });
-    if (id === "light") {
-      if (typeof theme === "function") theme(true); else b.classList.add("light");
-    } else {
-      if (typeof theme === "function") theme(false); else b.classList.remove("light");
-      if (id !== "purple") { b.classList.add("th-" + id); b.classList.add("themed"); h.classList.add("th-" + id); }
-    }
+    THEMES.forEach(function (t) { b.classList.remove("th-" + t.id); h.classList.remove("th-" + t.id); });
+    b.classList.remove("themed"); h.classList.remove("themed");
+    var wantLight = id === "light" || !!th.light;
+    if (typeof theme === "function") theme(wantLight);
+    else if (wantLight) b.classList.add("light"); else b.classList.remove("light");
+    if (id !== "purple" && id !== "light") { b.classList.add("th-" + id); b.classList.add("themed"); h.classList.add("th-" + id); }
     try { localStorage.setItem("jmThemeName", id); } catch (e) {}
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", th.bg);
@@ -602,7 +650,7 @@
     "body.themed .header-btn:hover,body.themed .header-btn.active{border-color:rgba(var(--acc),.55)}",
     "body.themed #search:focus,body.themed .in:focus{border-color:rgba(var(--acc),.6);box-shadow:0 0 0 3px rgba(var(--acc),.12)}",
     "body.themed .song-row.active{border-color:rgba(var(--acc),.5);background:linear-gradient(145deg,rgba(var(--acc),.14),var(--surface-2));box-shadow:inset 3px 0 0 var(--accent),0 7px 22px rgba(0,0,0,.2)}",
-    "body.themed .controls .control-btn.mode.active,body.themed .controls2 .control-btn.mode.active,body.themed .controls2 .control-btn.on{color:var(--accent);border-color:rgba(var(--acc),.7);background:linear-gradient(160deg,rgba(var(--acc),.16),#050506)}",
+    "body.themed .controls .control-btn.mode.active,body.themed .controls2 .control-btn.mode.active,body.themed .controls2 .control-btn.on{color:var(--accent);border-color:rgba(var(--acc),.7);background:linear-gradient(160deg,rgba(var(--acc),.16),var(--surface-2))}",
     "body.themed .controls .control-btn.main{border-color:rgba(var(--acc),.75)}",
     "body.themed #progress::-webkit-slider-thumb,body.themed #volume::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 0 4px rgba(var(--acc),.16)}",
     "body.themed #progress::-moz-range-thumb,body.themed #volume::-moz-range-thumb{background:var(--accent)}",
@@ -634,6 +682,7 @@
     ".pl-bar .chip.danger{color:#ff8a8a}",
     ".playlist-delete,.playlist-rename{float:right;border:0;background:transparent;color:var(--text-soft);cursor:pointer;font-size:20px;padding:6px 9px;margin:-8px -6px 0 0;line-height:1}",
     ".fb-msg{white-space:normal!important;color:var(--text);font-size:14px!important;line-height:1.4}",
+    "#themeDlg .card{max-height:88vh;overflow:auto}",
     /* simple player */
     ".controls2{display:none!important}",
     "body,body.light{--player-height:178px!important}",
@@ -733,7 +782,7 @@
 
   function mount() {
     var st = document.createElement("style");
-    st.textContent = CSS;
+    st.textContent = CSS + "\n" + kitCss();
     document.head.appendChild(st);
 
     dlg("infoDlg", '<h2>Song info</h2><div id="infoBody"></div><div id="infoActions" class="x-actions"></div>' +
@@ -1546,7 +1595,7 @@
   });
   au.addEventListener("pause", msState);
   au.addEventListener("ended", msState);
-  window.__jmFeatures = "2.9";
-  dlog("add-on v2.9 loaded");
-  console.log("Jus Music features add-on v2.9 ready");
+  window.__jmFeatures = "2.10";
+  dlog("add-on v2.10 loaded");
+  console.log("Jus Music features add-on v2.10 ready");
 })();
