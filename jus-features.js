@@ -1,5 +1,5 @@
 /*
- * JUS MUSIC - FEATURES ADD-ON (v2.10)   file: jus-features.js
+ * JUS MUSIC - FEATURES ADD-ON (v2.13)   file: jus-features.js
  *
  * REPLACES the earlier jus-features.js (same file name, new content).
  *
@@ -180,6 +180,23 @@
       typeof au === "undefined" || typeof $ !== "function") {
     console.warn("jus-features.js: player not found, add-on not started");
     return;
+  }
+
+  // after an admin refreshes the library: say how many duplicate files were moved to the bin
+  var _callFn = window.call;
+  if (typeof _callFn === "function") {
+    window.call = async function (action, data) {
+      var j = await _callFn.apply(this, arguments);
+      try {
+        if (action === "list" && data && data.force && j && j.ok && j.dup && j.dup.trashed) {
+          var n = j.dup.trashed;
+          setTimeout(function () {
+            toast("Library updated · removed " + n + " duplicate file" + (n === 1 ? "" : "s") + (j.dup.partial ? " (more on the next refresh)" : ""));
+          }, 80);
+        }
+      } catch (e) {}
+      return j;
+    };
   }
 
   function jget(k, d) {
@@ -378,34 +395,18 @@
   }
 
   /* ---------------- themes (one picker) ---------------- */
-  var THEMES = [
-    { id: "purple", name: "Dark purple", bg: "#09090b", ac: "#9b5cff" },
-    { id: "light", name: "White", bg: "#f6f6f8", ac: "#9b5cff" },
-    { id: "yellow", name: "Black & yellow", bg: "#000000", ac: "#ffc400" },
-    { id: "blue", name: "Midnight blue", bg: "#070b14", ac: "#4da3ff" },
-    { id: "green", name: "Forest green", bg: "#060d0a", ac: "#2ee59d" },
-    { id: "rose", name: "Rose", bg: "#0f070a", ac: "#ff4d8d" },
-    { id: "amoled", name: "Pure black", bg: "#000000", ac: "#ffffff" }
-  ];
+  var THEMES = [];   // filled from the 7 colour sets below
 
-  /* 15 extra themes from the Jus Music UI kit.
+  /* The 7 colour sets.
      [name, key, background, panel, panel 2, text, muted text, accent, text on accent, border] */
   var KIT = [
-    ["Solar", "solar", "#0c0c0c", "#171717", "#242424", "#ffffff", "#b5b5b5", "#ffd400", "#111111", "#343434"],
-    ["Rose Garden", "rose", "#1a1015", "#24171e", "#34232c", "#fff3f7", "#c3aab5", "#ff91b7", "#30151f", "#46303b"],
-    ["Lavender", "lavender", "#14111d", "#1e192a", "#2b243a", "#f8f4ff", "#b9accd", "#c3a5ff", "#211334", "#403352"],
-    ["Forest", "forest", "#0d1511", "#142019", "#203127", "#eef8ef", "#a8bcae", "#a9d78a", "#122015", "#2d4234"],
-    ["Sunset", "sunset", "#1a100d", "#251914", "#36251b", "#fff4e9", "#c6aa96", "#ffae68", "#351d0c", "#4a3425"],
-    ["Ocean", "ocean", "#0b1318", "#111f27", "#1b303a", "#effaff", "#a5bdc8", "#70e0e8", "#092329", "#29434e"],
-    ["Midnight Mono", "mono", "#090909", "#131313", "#202020", "#fafafa", "#aaaaaa", "#f5f5f5", "#111111", "#303030"],
-    ["Arctic", "arctic", "#edf2f6", "#ffffff", "#e3eaf0", "#18232c", "#647380", "#477fca", "#ffffff", "#d2dce5"],
-    ["Sakura", "sakura", "#fff4f7", "#ffffff", "#ffe5ee", "#3a2630", "#8c6978", "#ec78a6", "#ffffff", "#f1cbd9"],
-    ["Black Gold", "gold", "#100f0c", "#1c1912", "#2b2518", "#f9f4e8", "#b9ad91", "#d7b45a", "#211b0b", "#403823"],
-    ["Cloud", "cloud", "#f2f7fb", "#ffffff", "#e6f1f8", "#233746", "#718899", "#69aee6", "#102a3d", "#d7e6f0"],
-    ["Ruby", "ruby", "#160d10", "#211317", "#321b22", "#fff0f2", "#c2a0a6", "#f16b83", "#350e17", "#472630"],
-    ["Autumn", "autumn", "#18120d", "#251b12", "#35271a", "#fff4e6", "#c1a58a", "#d98a43", "#2d1808", "#493422"],
-    ["Daisy", "daisy", "#f4f7ec", "#ffffff", "#e7efdb", "#2b3828", "#78856e", "#e7c74d", "#423609", "#dce6d2"],
-    ["Galaxy", "galaxy", "#100e1b", "#1a1728", "#28223d", "#f5f0ff", "#b0a4cc", "#a88aff", "#24143e", "#3b3158"]
+    ["Purple", "purple", "#07050b", "#0f0b17", "#171123", "#f5f1ff", "#a99fc0", "#9b5cff", "#ffffff", "#2a2040"],
+    ["Yellow & Black", "yellow", "#000000", "#0d0d0d", "#151515", "#f7f3e3", "#a8a18a", "#ffc400", "#000000", "#2b2610"],
+    ["Red & Black", "red", "#050203", "#120a0b", "#1b0e10", "#fff1f1", "#c49a9c", "#ff3b3b", "#ffffff", "#3a1518"],
+    ["Black", "black", "#000000", "#0a0a0a", "#121212", "#ffffff", "#9a9a9a", "#ffffff", "#000000", "#242424"],
+    ["Purple & White", "purple-white", "#ffffff", "#f6f2ff", "#ece5fb", "#1a1426", "#6c627f", "#7c3aed", "#ffffff", "#ddd4f0"],
+    ["Yellow & White", "yellow-white", "#ffffff", "#fff9e0", "#fff0b8", "#1c1800", "#6e6a52", "#e0a800", "#1a1400", "#efe2a8"],
+    ["Red & White", "red-white", "#ffffff", "#fff4f4", "#ffe3e3", "#2a0d0d", "#7a5a5a", "#e11d2e", "#ffffff", "#f0cccc"]
   ];
   function hexRgb(h) {
     h = String(h).replace("#", "");
@@ -428,28 +429,37 @@
     return contrastOf("#111111", accent) >= contrastOf("#ffffff", accent) ? "#111111" : "#ffffff";
   }
   KIT.forEach(function (k) {
-    THEMES.push({ id: "k-" + k[1], name: k[0], bg: k[2], ac: k[7], light: lumOf(k[2]) > 0.5, kit: k });
+    THEMES.push({ id: k[1], name: k[0], bg: k[2], ac: k[7], light: lumOf(k[2]) > 0.5, kit: k });
   });
   function kitCss() {
     return KIT.map(function (k) {
       var a = hexRgb(k[7]).join(","), b = hexRgb(k[2]).join(",");
-      return "html.th-k-" + k[1] + ",body.th-k-" + k[1] + "{--bg:" + k[2] + ";--surface:" + k[3] + ";--surface-2:" + k[4] +
+      return "html.th-" + k[1] + ",body.th-" + k[1] + "{--bg:" + k[2] + ";--surface:" + k[3] + ";--surface-2:" + k[4] +
         ";--surface-3:" + k[9] + ";--text:" + k[5] + ";--text-soft:" + k[6] + ";--border:" + k[9] + ";--accent:" + k[7] +
         ";--accent-2:" + shadeHex(k[7], -0.16) + ";--acc:" + a + ";--hdr:" + b + ";--on-acc:" + onAccent(k[7], k[8]) + "}";
     }).join("\n");
   }
   var themeId = "purple";
 
+  var LEGACY = { light: "purple-white", blue: "purple", green: "purple", rose: "red", amoled: "black" };
+  function legacyTheme(id) {
+    if (!id) return id;
+    if (LEGACY[id]) return LEGACY[id];
+    if (/^k-/.test(id)) return "purple";
+    return id;
+  }
+
   function applyTheme(id) {
+    id = legacyTheme(id);
     var th = THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0];
     id = th.id; themeId = id;
     var b = document.body, h = document.documentElement;
     THEMES.forEach(function (t) { b.classList.remove("th-" + t.id); h.classList.remove("th-" + t.id); });
     b.classList.remove("themed"); h.classList.remove("themed");
-    var wantLight = id === "light" || !!th.light;
+    var wantLight = !!th.light;
     if (typeof theme === "function") theme(wantLight);
     else if (wantLight) b.classList.add("light"); else b.classList.remove("light");
-    if (id !== "purple" && id !== "light") { b.classList.add("th-" + id); b.classList.add("themed"); h.classList.add("th-" + id); }
+    b.classList.add("th-" + id); b.classList.add("themed"); h.classList.add("th-" + id);
     try { localStorage.setItem("jmThemeName", id); } catch (e) {}
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", th.bg);
@@ -569,6 +579,8 @@
         '<button data-xlyr="' + id + '">♪ &nbsp;Lyrics</button>' +
         '<button data-xshare="' + id + '">↗ &nbsp;Share</button>';
       if (canDownload(s, me)) h += '<button data-xdl="' + id + '">⬇ &nbsp;Download</button>';
+      h += '<button data-xupnext="' + id + '">⏭ &nbsp;Play next</button>' +
+        '<button data-xupadd="' + id + '">☰ &nbsp;Add to queue</button>';
       if (typeof plView !== "undefined" && plView !== null) {
         h = '<button data-xplrm="' + id + '">− &nbsp;Remove from this playlist</button>' +
           '<button data-xplup="' + id + '">↑ &nbsp;Move up</button>' +
@@ -637,11 +649,6 @@
 
   var CSS = [
     /* theme colour sets */
-    "html.th-yellow,body.th-yellow{--bg:#000;--surface:#0b0b0b;--surface-2:#141414;--surface-3:#1e1e1e;--text:#f7f3e3;--text-soft:#a8a18a;--border:rgba(255,196,0,.17);--accent:#ffc400;--accent-2:#e0a800;--acc:255,196,0;--hdr:0,0,0;--on-acc:#000}",
-    "html.th-blue,body.th-blue{--bg:#070b14;--surface:#0d1422;--surface-2:#121b2e;--surface-3:#1a2540;--text:#eaf1ff;--text-soft:#93a4c4;--border:rgba(77,163,255,.16);--accent:#4da3ff;--accent-2:#2b7de9;--acc:77,163,255;--hdr:7,11,20;--on-acc:#fff}",
-    "html.th-green,body.th-green{--bg:#060d0a;--surface:#0c1612;--surface-2:#111f19;--surface-3:#182b22;--text:#e9fff5;--text-soft:#8fb3a2;--border:rgba(46,229,157,.15);--accent:#2ee59d;--accent-2:#12b981;--acc:46,229,157;--hdr:6,13,10;--on-acc:#00130b}",
-    "html.th-rose,body.th-rose{--bg:#0f070a;--surface:#1a0d12;--surface-2:#24121a;--surface-3:#321a25;--text:#fff0f5;--text-soft:#c49aa9;--border:rgba(255,77,141,.16);--accent:#ff4d8d;--accent-2:#e11d6a;--acc:255,77,141;--hdr:15,7,10;--on-acc:#fff}",
-    "html.th-amoled,body.th-amoled{--bg:#000;--surface:#080808;--surface-2:#101010;--surface-3:#191919;--text:#fff;--text-soft:#9a9a9a;--border:rgba(255,255,255,.12);--accent:#fff;--accent-2:#cfcfcf;--acc:255,255,255;--hdr:0,0,0;--on-acc:#000}",
     /* the player's own purple bits, recoloured for every non-purple dark theme */
     "body.themed header{background:rgba(var(--hdr),.93)}",
     "body.themed #player{background:linear-gradient(180deg,rgba(var(--hdr),.97),var(--bg))}",
@@ -830,6 +837,10 @@
       '<button id="admClose" class="pbtn alt" type="button">Close</button>');
     dlg("sortDlg", '<h2>⇅ Sort songs</h2><div id="sortList" class="sort-list"></div>' +
       '<button id="sortClose" class="pbtn alt" type="button">Close</button>');
+    dlg("upDlg", '<h2>☰ Up next</h2><div class="small-note">These songs play before the normal next song.</div>' +
+      '<div id="upList" class="hist-list"></div>' +
+      '<button id="upClear" class="pbtn alt" type="button">Clear queue</button>' +
+      '<button id="upClose" class="pbtn alt" type="button">Close</button>');
     dlg("fbDlg", '<h2>💬 Send feedback</h2>' +
       '<div class="small-note">Tell the admin what to improve, or report a problem.</div>' +
       '<select id="fbType" class="in"><option>Idea</option><option>Problem</option><option>Song problem</option><option>Other</option></select>' +
@@ -877,6 +888,7 @@
       mm.appendChild(mbtn("mSort", "⇅ &nbsp; Sort songs", openSort));
       mm.appendChild(mbtn("mQueue", "▶ &nbsp; Next song from", toggleQueueMode));
       mm.appendChild(mbtn("mFeedback", "💬 &nbsp; Send feedback", openFeedback));
+      mm.appendChild(mbtn("mUpNext", "☰ &nbsp; Up next (0)", upOpen));
 
       var hide = function (id) { var e = document.getElementById(id); if (e) e.classList.add("hide"); };
       hide("mTheme");
@@ -902,7 +914,7 @@
       heading("Appearance");
       put(["mThemePick"]);
       heading("Player");
-      put(["sleepBtn", "mQueue"]);
+      put(["sleepBtn", "mQueue", "mUpNext"]);
       heading("Account");
       put(["mAccount", "mFeedback", "mLogout"]);
       heading("Admin tools", true);
@@ -1066,6 +1078,14 @@
       if (b) { applySort(b.dataset.sm); $("sortDlg").close(); }
     };
 
+    /* Up next queue */
+    $("upClose").onclick = function () { $("upDlg").close(); };
+    $("upClear").onclick = function () { upClear(); upRender(); };
+    $("upList").onclick = function (e) {
+      var b = e.target.closest("[data-uprm]");
+      if (b) { upRemove(b.dataset.uprm); upRender(); }
+    };
+
     /* feedback */
     $("fbClose").onclick = function () { $("fbDlg").close(); };
     $("fbSend").onclick = sendFeedback;
@@ -1113,7 +1133,7 @@
     /* clicks on the extra items in each song's ⋮ menu */
     $("songs").addEventListener("click", function (ev) {
       var d = ev.target.dataset || {};
-      var id = d.xinfo || d.xlyr || d.xshare || d.xdl || d.xplrm || d.xplup || d.xpldn;
+      var id = d.xinfo || d.xlyr || d.xshare || d.xdl || d.xplrm || d.xplup || d.xpldn || d.xupnext || d.xupadd;
       if (!id) return;
       var s = songById(id);
       if (typeof closeMenus === "function") closeMenus();
@@ -1122,6 +1142,8 @@
       else if (d.xlyr) openLyrics(s);
       else if (d.xshare) shareSong(s);
       else if (d.xdl) downloadSong(s);
+      else if (d.xupnext) upAdd(id, true);
+      else if (d.xupadd) upAdd(id, false);
       else if (d.xplrm) movePl(id, "rm");
       else if (d.xplup) movePl(id, "up");
       else if (d.xpldn) movePl(id, "down");
@@ -1562,6 +1584,122 @@
     return _progInput && _progInput.call(this, e);
   };
 
+  /* ---- "Up next" queue: Play next and Add to queue ----
+     Queued songs play before the normal next song. With nothing queued, playback is unchanged. */
+  var upQueue = [], upFlag = {}, upTrunc = false;
+
+  function upLabel() {
+    var b = document.getElementById("mUpNext");
+    if (b) b.innerHTML = '<span class="ic">☰</span><span class="lb">Up next (' + upQueue.length + ")</span>";
+    var dlgEl = document.getElementById("upDlg");
+    if (dlgEl && dlgEl.open) upRender();
+  }
+
+  // songs already lined up in the stream because of the queue go back to the front of the queue
+  function upPullBack() {
+    try {
+      if (typeof msMode === "undefined" || !msMode || !seq || !seq.length) return;
+      var i = curIdx(), back = [];
+      for (var k = i + 1; k < seq.length; k++) {
+        var id = seq[k].s && seq[k].s.id;
+        if (id && upFlag[id]) { back.push(id); delete upFlag[id]; }
+      }
+      if (back.length) upQueue = back.filter(function (x) { return upQueue.indexOf(x) < 0; }).concat(upQueue);
+    } catch (e) {}
+  }
+
+  // after the queue changed: drop the songs already lined up in the stream and line up again
+  function upTruncate(tries) {
+    try {
+      if (typeof msMode === "undefined" || !msMode || !seq || !seq.length) return;
+      var gen = streamGen, n = tries || 0;
+      if (topBusy || upTrunc) {
+        if (n < 40) setTimeout(function () { if (gen === streamGen) upTruncate(n + 1); }, 150);
+        return;
+      }
+      var i = curIdx(), c = seq[i];
+      if (!c || !isFinite(c.end)) {                       // the current song is still loading
+        if (n < 40) setTimeout(function () { if (gen === streamGen) upTruncate(n + 1); }, 150);
+        return;
+      }
+      upPullBack();
+      if (seq.length <= i + 1) { topUp(); return; }
+      var startFuture = seq[i + 1].start;
+      seq.length = i + 1;
+      upTrunc = true;
+      sbOp(function () { sb.remove(startFuture, Number.POSITIVE_INFINITY); }, gen)
+        .then(function () { upTrunc = false; topUp(); })
+        .catch(function () { upTrunc = false; try { topUp(); } catch (e) {} });
+    } catch (e) { upTrunc = false; dlog("queue: " + (e && e.message || e)); }
+  }
+
+  function upChanged() { upLabel(); upTruncate(0); }
+  function upAdd(id, front) {
+    if (!songById(id)) return;
+    upPullBack();
+    upQueue = upQueue.filter(function (x) { return x !== id; });
+    if (front) upQueue.unshift(id); else upQueue.push(id);
+    upChanged();
+    toast(front ? "Will play next" : "Added to the queue (" + upQueue.length + ")");
+  }
+  function upRemove(id) {
+    upPullBack();
+    upQueue = upQueue.filter(function (x) { return x !== id; });
+    upChanged();
+  }
+  function upClear() {
+    upPullBack();
+    upQueue = []; upFlag = {};
+    upChanged();
+  }
+  function upPlay() {
+    while (upQueue.length) {
+      var id = upQueue.shift(); delete upFlag[id];
+      var s = songById(id);
+      upLabel();
+      if (s) { play(s); return true; }
+    }
+    return false;
+  }
+  function upRender() {
+    var L = document.getElementById("upList");
+    if (!L) return;
+    L.innerHTML = upQueue.length ? upQueue.map(function (id, n) {
+      var s = songById(id);
+      return s ? '<div class="x-item" style="cursor:default"><div class="t"><b>' + (n + 1) + ". " + esc2(s.title) + "</b><span>" + esc2(s.artist) +
+        '</span></div><button class="pbtn alt" type="button" data-uprm="' + esc2(id) + '">✕</button></div>' : "";
+    }).join("") : '<div class="empty">Nothing queued. Use ⋮ on a song: Play next, or Add to queue.</div>';
+  }
+  function upOpen() { upRender(); document.getElementById("upDlg").showModal(); }
+
+  // the stream engine asks for the next song through pickAfter: queued songs go first
+  var _pickAfterUp = window.pickAfter;
+  if (typeof _pickAfterUp === "function") {
+    window.pickAfter = function (last) {
+      try {
+        while (upQueue.length) {
+          var id = upQueue.shift(), s = songById(id);
+          if (s) { upFlag[s.id] = true; upLabel(); return s; }
+        }
+      } catch (e) {}
+      return _pickAfterUp.apply(this, arguments);
+    };
+  }
+  // the stream engine must not add songs while the old ones are being taken out
+  var _topUpUp = window.topUp;
+  if (typeof _topUpUp === "function") {
+    window.topUp = function () { if (upTrunc) return; return _topUpUp.apply(this, arguments); };
+  }
+  // Next button / song ended in normal mode
+  var _stepUp = window.step;
+  window.step = function (dir) {
+    if (dir > 0 && upQueue.length && now && !now.online && !now.local) {
+      try { if (upPlay()) return; } catch (e) {}
+    }
+    return _stepUp.apply(this, arguments);
+  };
+  /* ---- end Up next queue ---- */
+
   // screen-off mode is always on (the switch is gone from the menu)
   try { localStorage.setItem("jmStream", "1"); } catch (e) {}
   try { msEnabled = true; if (typeof streamLabel === "function") streamLabel(); } catch (e) {}
@@ -1578,7 +1716,7 @@
   if (!savedTheme) {
     try { if (localStorage.getItem("jmYellow") === "1") savedTheme = "yellow"; } catch (e) {}
   }
-  if (!savedTheme) savedTheme = document.body.classList.contains("light") ? "light" : "purple";
+  if (!savedTheme) savedTheme = document.body.classList.contains("light") ? "purple-white" : "purple";
   applyTheme(savedTheme);
   try { refresh(); } catch (e) {}
   var lastMsLog = "";
@@ -1595,7 +1733,7 @@
   });
   au.addEventListener("pause", msState);
   au.addEventListener("ended", msState);
-  window.__jmFeatures = "2.10";
-  dlog("add-on v2.10 loaded");
-  console.log("Jus Music features add-on v2.10 ready");
+  window.__jmFeatures = "2.13";
+  dlog("add-on v2.13 loaded");
+  console.log("Jus Music features add-on v2.13 ready");
 })();
