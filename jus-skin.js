@@ -1,5 +1,5 @@
 /*
- * JUS MUSIC - LOOK SWITCH: "New" and "Classic"   (jus-skin.js, v2.2)
+ * JUS MUSIC - LOOK SWITCH: "New" and "Classic"   (jus-skin.js, v2.4)
  *
  * NEW  = the glass design: a glowing card with quick tiles (Favorites, Recent, Online, Folders),
  *        "All Songs" and "Playlists" pills, glass song rows, a pill-shaped player that opens
@@ -88,7 +88,7 @@
     "body.newlook .header-btn{background:transparent;border:0;width:36px;height:36px}",
     "body.newlook .header-icon{font-size:20px}",
     /* ---------- glowing card with tiles + pills ---------- */
-    "body.newlook #nHero{display:block;margin:2px 0 10px;padding:8px;border-radius:20px;border:1.5px solid rgba(var(--acc),.6);background:linear-gradient(160deg,rgba(var(--acc),.15),rgba(var(--acc),.03) 60%,transparent),var(--surface);box-shadow:0 0 0 1px rgba(var(--acc),.1),0 0 16px rgba(var(--acc),.22),inset 0 0 14px rgba(var(--acc),.06)}",
+    "body.newlook #nHero{position:sticky;top:var(--n-hdr,0px);z-index:55;display:block;margin:2px 0 10px;padding:8px;border-radius:20px;border:1.5px solid rgba(var(--acc),.6);background:linear-gradient(160deg,rgba(var(--acc),.15),rgba(var(--acc),.03) 60%,transparent),var(--surface);box-shadow:0 0 0 1px rgba(var(--acc),.1),0 0 16px rgba(var(--acc),.22),inset 0 0 14px rgba(var(--acc),.06)}",
     "body.newlook #nTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}",
     ".n-tile{height:62px;border-radius:15px;border:1px solid rgba(var(--acc),.16);background:linear-gradient(160deg,rgba(var(--acc),.10),rgba(var(--acc),.03));color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11.5px;cursor:pointer;min-width:0;padding:0 2px}",
     ".n-tile:active{transform:scale(.96)}",
@@ -177,6 +177,7 @@
     /* phone turned sideways */
     "@media (orientation:landscape) and (max-height:520px){",
     "body.newlook{--player-height:112px!important}",
+    "body.newlook #nHero{position:static}",
     "body.newlook #nHero{padding:6px;margin-bottom:8px}",
     ".n-tile{height:50px;font-size:11px;gap:2px}",
     ".n-ic{width:26px;height:26px}.n-ic svg{width:15px;height:15px}",
@@ -205,6 +206,16 @@
     ["online", "Online", "#3b9bff", "#1a6fe0"],
     ["folders", "Folders", "#a97bff", "#7c3aed"]
   ];
+
+  // the frozen card sits just under the header: measure the header
+  function setHdr() {
+    try {
+      var h = document.querySelector("header");
+      var pos = h ? getComputedStyle(h).position : "";
+      var px = (h && (pos === "sticky" || pos === "fixed")) ? Math.round(h.getBoundingClientRect().height) : 0;
+      document.documentElement.style.setProperty("--n-hdr", px + "px");
+    } catch (e) {}
+  }
 
   function click(id) { var e = document.getElementById(id); if (e) e.click(); }
 
@@ -274,6 +285,11 @@
     }
 
     wire();
+    setHdr();
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("resize", setHdr);
+      window.addEventListener("orientationchange", function () { setTimeout(setHdr, 250); });
+    }
   }
 
   function wire() {
@@ -326,6 +342,7 @@
     if (b) b.innerHTML = '<span class="ic">✨</span><span class="lb">Look: ' + (look === "new" ? "New" : "Classic") + "</span>";
     try { refresh(); } catch (e) {}
     syncNp();
+    setHdr();
   }
 
   /* ---------------- keep the new parts in step ---------------- */
@@ -360,7 +377,7 @@
   var forced = /(?:^|[?&])look=classic(?:&|$)/.test(location.search || "");
   setLook(wantedLook(stored, location.search));
   if (forced) { try { localStorage.setItem("jmLook", stored || "new"); } catch (e) {} }   // a forced visit does not change the saved choice
-  window.__jmSkin = "2.2";
-  dlog("add-on v2.2 loaded (" + look + " look)");
+  window.__jmSkin = "2.4";
+  dlog("add-on v2.4 loaded (" + look + " look)");
   console.log("Jus Music look switch ready: " + look);
 })();
