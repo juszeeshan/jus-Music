@@ -1,5 +1,5 @@
 /*
- * JUS MUSIC - FEATURES ADD-ON (v2.13)   file: jus-features.js
+ * JUS MUSIC - FEATURES ADD-ON (v2.14)   file: jus-features.js
  *
  * REPLACES the earlier jus-features.js (same file name, new content).
  *
@@ -480,8 +480,7 @@
   }
 
   /* ---------- keep the queue inside one culture ---------- */
-  var queueMode = "group";      // "group" = next songs come from the same folder/language, "list" = whatever is on screen
-  try { if (localStorage.getItem("jmQueueMode") === "list") queueMode = "list"; } catch (e) {}
+  var queueMode = "group";      // fixed: next songs come from the same folder/language (no switch in the menu)
   var dispQueue = [];           // the list as shown on screen (before narrowing)
 
   // songs that belong together: a known language first, else the Drive folder, else the genre
@@ -821,6 +820,7 @@
       '<button class="sheet-item" id="mrSpeed" type="button"><span class="ic">⚡</span>Playback speed<span class="val" id="mrSpeedTxt">1×</span></button>' +
       '<div class="sheet-vol" id="mrVolRow"><span class="ic">🔊</span><input id="sheetVol" type="range" min="0" max="100" value="100"></div>' +
       '<button class="sheet-item" id="mrSleep" type="button"><span class="ic">⏲</span>Sleep timer<span class="val" id="mrSleepTxt">Off</span></button>' +
+      '<button class="sheet-item" id="mrUp" type="button"><span class="ic">☰</span>Up next (queue)<span class="val" id="mrUpTxt"></span></button>' +
       '<button class="sheet-item" id="mrLyr" type="button"><span class="ic">♪</span>Lyrics</button>' +
       '<button class="sheet-item" id="mrInfo" type="button"><span class="ic">ⓘ</span>Song info</button>' +
       '<button class="sheet-item" id="mrPl" type="button"><span class="ic">＋</span>Add to playlist</button>' +
@@ -837,7 +837,7 @@
       '<button id="admClose" class="pbtn alt" type="button">Close</button>');
     dlg("sortDlg", '<h2>⇅ Sort songs</h2><div id="sortList" class="sort-list"></div>' +
       '<button id="sortClose" class="pbtn alt" type="button">Close</button>');
-    dlg("upDlg", '<h2>☰ Up next</h2><div class="small-note">These songs play before the normal next song.</div>' +
+    dlg("upDlg", '<h2>☰ Up next</h2><div class="small-note">These songs play before the normal next song. Add songs with ⋮ on any song: Play next, or Add to queue.</div>' +
       '<div id="upList" class="hist-list"></div>' +
       '<button id="upClear" class="pbtn alt" type="button">Clear queue</button>' +
       '<button id="upClose" class="pbtn alt" type="button">Close</button>');
@@ -886,9 +886,7 @@
       mm.appendChild(mbtn("mThemePick", "🎨 &nbsp; Theme", openTheme));
       mm.appendChild(mbtn("mAdmin", "👑 &nbsp; Admin dashboard", openAdmin));
       mm.appendChild(mbtn("mSort", "⇅ &nbsp; Sort songs", openSort));
-      mm.appendChild(mbtn("mQueue", "▶ &nbsp; Next song from", toggleQueueMode));
       mm.appendChild(mbtn("mFeedback", "💬 &nbsp; Send feedback", openFeedback));
-      mm.appendChild(mbtn("mUpNext", "☰ &nbsp; Up next (0)", upOpen));
 
       var hide = function (id) { var e = document.getElementById(id); if (e) e.classList.add("hide"); };
       hide("mTheme");
@@ -914,7 +912,7 @@
       heading("Appearance");
       put(["mThemePick"]);
       heading("Player");
-      put(["sleepBtn", "mQueue", "mUpNext"]);
+      put(["sleepBtn"]);
       heading("Account");
       put(["mAccount", "mFeedback", "mLogout"]);
       heading("Admin tools", true);
@@ -1023,6 +1021,7 @@
       if (vol) { vol.value = v; if (typeof fillBar === "function") fillBar(vol); }
       try { localStorage.setItem("jmVol", String(v)); } catch (e) {}
     };
+    $("mrUp").onclick = function () { $("moreDlg").close(); upOpen(); };
     $("mrLyr").onclick = function () { $("moreDlg").close(); if (now) openLyrics(now); };
     $("mrInfo").onclick = function () { $("moreDlg").close(); if (now) openInfo(now); };
     $("mrPl").onclick = function () {
@@ -1192,6 +1191,7 @@
     $("mrSpeedTxt").textContent = $("speedBtn").textContent;
     $("mrSleepTxt").textContent = sleepTxt();
     $("sheetVol").value = Math.round((au.muted ? 0 : au.volume) * 100);
+    try { $("mrUpTxt").textContent = upQueue.length ? upQueue.length + " queued" : ""; } catch (e) {}
     $("moreDlg").showModal();
   }
 
@@ -1733,7 +1733,7 @@
   });
   au.addEventListener("pause", msState);
   au.addEventListener("ended", msState);
-  window.__jmFeatures = "2.13";
-  dlog("add-on v2.13 loaded");
-  console.log("Jus Music features add-on v2.13 ready");
+  window.__jmFeatures = "2.14";
+  dlog("add-on v2.14 loaded");
+  console.log("Jus Music features add-on v2.14 ready");
 })();
