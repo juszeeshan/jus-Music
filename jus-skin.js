@@ -1,7 +1,7 @@
 /*
- * JUS MUSIC - LOOK SWITCH: "New" and "Classic"   (jus-skin.js, v2.4)
+ * JUS MUSIC - LOOK SWITCH: "New" and "Classic"   (jus-skin.js, v2.5)
  *
- * NEW  = the glass design: a glowing card with quick tiles (Favorites, Recent, Online, Folders),
+ * NEW  = the glass design: a glowing card with quick tiles (Favorites, Recent, Online, Videos),
  *        "All Songs" and "Playlists" pills, glass song rows, a pill-shaped player that opens
  *        into a full-screen player.
  * CLASSIC = the design you had before. Nothing is removed.
@@ -197,14 +197,14 @@
     fav: '<svg class="f" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.7-9.3A5.6 5.6 0 0 1 12 6.3a5.6 5.6 0 0 1 9.7 5.4C19.5 16.4 12 21 12 21z"/></svg>',
     recent: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     online: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.5 7.5h15M4.5 16.5h15"/></svg>',
-    folder: '<svg class="f" viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.2h6.5A2.5 2.5 0 0 1 21 8.7V17.5A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>',
+    video: '<svg class="f" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.5v2.2l4.2-2.4A.8.8 0 0 1 21.4 7v10a.8.8 0 0 1-1.2.7L16 15.3v2.2A2.5 2.5 0 0 1 13.5 20h-7A2.5 2.5 0 0 1 4 17.5z"/></svg>',
     sort: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h16"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="8" cy="12" r="0.01"/></svg>'
   };
   var TILES = [
     ["fav", "Favorites", "#ff5f8d", "#ff3d6e"],
     ["recent", "Recent", "#ffa24d", "#ff7a1a"],
     ["online", "Online", "#3b9bff", "#1a6fe0"],
-    ["folders", "Folders", "#a97bff", "#7c3aed"]
+    ["video", "Videos", "#a97bff", "#7c3aed"]
   ];
 
   // the frozen card sits just under the header: measure the header
@@ -244,7 +244,7 @@
     tiles.id = "nTiles";
     tiles.innerHTML = TILES.map(function (t) {
       return '<button class="n-tile" type="button" data-nt="' + t[0] + '"><span class="n-ic" style="--g1:' + t[2] + ";--g2:" + t[3] + '">' +
-        ICONS[t[0] === "folders" ? "folder" : t[0]] + "</span>" + esc2(t[1]) + "</button>";
+        ICONS[t[0]] + "</span>" + esc2(t[1]) + "</button>";
     }).join("");
     var div = document.createElement("div");
     div.className = "n-div";
@@ -300,7 +300,10 @@
       if (k === "fav") go("♥ Favorites");
       else if (k === "recent") go("Recent");
       else if (k === "online") click("mWeb");
-      else if (k === "folders") click("libraryBtn");
+      else if (k === "video") {
+        if (window.__jmVideo) window.__jmVideo.open();
+        else alert("The video player file (jus-video.js) is not loaded yet. Add it to index.html.");
+      }
     };
     $("nSort").onclick = function () { click("mSort"); };
 
@@ -377,7 +380,7 @@
   var forced = /(?:^|[?&])look=classic(?:&|$)/.test(location.search || "");
   setLook(wantedLook(stored, location.search));
   if (forced) { try { localStorage.setItem("jmLook", stored || "new"); } catch (e) {} }   // a forced visit does not change the saved choice
-  window.__jmSkin = "2.4";
-  dlog("add-on v2.4 loaded (" + look + " look)");
+  window.__jmSkin = "2.5";
+  dlog("add-on v2.5 loaded (" + look + " look)");
   console.log("Jus Music look switch ready: " + look);
 })();
