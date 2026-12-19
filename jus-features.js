@@ -1,5 +1,5 @@
 /*
- * JUS MUSIC - FEATURES ADD-ON (v2.14)   file: jus-features.js
+ * JUS MUSIC - FEATURES ADD-ON (v2.16)   file: jus-features.js
  *
  * REPLACES the earlier jus-features.js (same file name, new content).
  *
@@ -346,6 +346,7 @@
       try { $("progress").disabled = false; } catch (e) {}
       try { narrowTo(s); } catch (e) {}
       if (!seekRestarting) record(s);     // a reload for seeking is not a new play
+      try { dlog("sync: play(" + s.title + ") | " + syncSnap()); } catch (e) {}
     }
     return _play.apply(this, arguments);
   };
@@ -391,7 +392,12 @@
 
   if (typeof trackChanged === "function") {
     var _tc = window.trackChanged;
-    window.trackChanged = function (s) { var r = _tc.apply(this, arguments); record(s); return r; };
+    window.trackChanged = function (s) {
+      var r = _tc.apply(this, arguments);
+      if (!syncFixing) record(s);
+      try { dlog("sync: track -> " + (s && s.title) + " | " + syncSnap()); } catch (e) {}
+      return r;
+    };
   }
 
   /* ---------------- themes (one picker) ---------------- */
@@ -580,10 +586,12 @@
       if (canDownload(s, me)) h += '<button data-xdl="' + id + '">⬇ &nbsp;Download</button>';
       h += '<button data-xupnext="' + id + '">⏭ &nbsp;Play next</button>' +
         '<button data-xupadd="' + id + '">☰ &nbsp;Add to queue</button>';
+      if (isAdmin() && s && s.store !== "user" && !s.missing) h += '<button data-xmvf="' + id + '">📁 &nbsp;Move to folder…</button>';
       if (typeof plView !== "undefined" && plView !== null) {
         h = '<button data-xplrm="' + id + '">− &nbsp;Remove from this playlist</button>' +
           '<button data-xplup="' + id + '">↑ &nbsp;Move up</button>' +
-          '<button data-xpldn="' + id + '">↓ &nbsp;Move down</button>' + h;
+          '<button data-xpldn="' + id + '">↓ &nbsp;Move down</button>' +
+          '<button data-xmvp="' + id + '">➡ &nbsp;Move to another playlist…</button>' + h;
       }
       menu.insertAdjacentHTML("afterbegin", h);
     }
@@ -752,6 +760,7 @@
     ".x-actions .pbtn{flex:1;min-width:90px;padding:11px 8px}",
     ".lyr-text{white-space:pre-wrap;max-height:42vh;overflow:auto;margin:0;font-family:inherit;font-size:15px;line-height:1.6;color:var(--text)}",
     ".hist-list,.dev-list,.adm-list{display:grid;gap:8px;max-height:48vh;overflow:auto}",
+    ".mv-new{display:flex;gap:8px}.mv-new .in{flex:1;min-width:0}.mv-new .pbtn{padding:0 14px;white-space:nowrap}",
     ".x-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:13px;background:linear-gradient(145deg,var(--surface-2),var(--surface));cursor:pointer}",
     ".x-item.on{border-color:rgba(155,92,255,.55)}",
     ".x-item .t{flex:1;min-width:0}",
@@ -841,6 +850,11 @@
       '<div id="upList" class="hist-list"></div>' +
       '<button id="upClear" class="pbtn alt" type="button">Clear queue</button>' +
       '<button id="upClose" class="pbtn alt" type="button">Close</button>');
+    dlg("mvDlg", '<h2 id="mvTitle">Move</h2><div id="mvNote" class="small-note"></div>' +
+      '<div id="mvNew" class="mv-new"><input id="mvNewName" class="in" type="text" maxlength="60" placeholder="New name">' +
+      '<button id="mvNewGo" class="pbtn" type="button">Create &amp; move</button></div>' +
+      '<div id="mvList" class="hist-list"></div>' +
+      '<button id="mvClose" class="pbtn alt" type="button">Close</button>');
     dlg("fbDlg", '<h2>💬 Send feedback</h2>' +
       '<div class="small-note">Tell the admin what to improve, or report a problem.</div>' +
       '<select id="fbType" class="in"><option>Idea</option><option>Problem</option><option>Song problem</option><option>Other</option></select>' +
@@ -1077,6 +1091,21 @@
       if (b) { applySort(b.dataset.sm); $("sortDlg").close(); }
     };
 
+    /* move a song */
+    $("mvClose").onclick = mvClose;
+    $("mvList").onclick = function (e) {
+      var fo = e.target.closest ? e.target.closest("[data-mvf]") : null;
+      if (fo) { moveToFolder({ folderId: fo.dataset.mvf }); return; }
+      var pl = e.target.closest ? e.target.closest("[data-mvp]") : null;
+      if (pl) moveToPlaylist(Number(pl.dataset.mvp));
+    };
+    $("mvNewGo").onclick = function () {
+      var n = $("mvNewName").value.trim();
+      if (!n) return;
+      if (mvMode === "folder") moveToFolder({ newName: n }); else moveToPlaylist(n);
+      $("mvNewName").value = "";
+    };
+
     /* Up next queue */
     $("upClose").onclick = function () { $("upDlg").close(); };
     $("upClear").onclick = function () { upClear(); upRender(); };
@@ -1132,7 +1161,7 @@
     /* clicks on the extra items in each song's ⋮ menu */
     $("songs").addEventListener("click", function (ev) {
       var d = ev.target.dataset || {};
-      var id = d.xinfo || d.xlyr || d.xshare || d.xdl || d.xplrm || d.xplup || d.xpldn || d.xupnext || d.xupadd;
+      var id = d.xinfo || d.xlyr || d.xshare || d.xdl || d.xplrm || d.xplup || d.xpldn || d.xupnext || d.xupadd || d.xmvf || d.xmvp;
       if (!id) return;
       var s = songById(id);
       if (typeof closeMenus === "function") closeMenus();
@@ -1141,6 +1170,8 @@
       else if (d.xlyr) openLyrics(s);
       else if (d.xshare) shareSong(s);
       else if (d.xdl) downloadSong(s);
+      else if (d.xmvf) openMoveFolder(id);
+      else if (d.xmvp) openMovePlaylist(id);
       else if (d.xupnext) upAdd(id, true);
       else if (d.xupadd) upAdd(id, false);
       else if (d.xplrm) movePl(id, "rm");
@@ -1700,6 +1731,137 @@
   };
   /* ---- end Up next queue ---- */
 
+  /* ---- screen and sound stay on the same song ----
+     Every track change and play() leaves a line in the Playback log ("sync: ...").
+     In screen-off (stream) mode, if the screen shows one song while the sound is clearly on another
+     (two checks in a row, 3 seconds apart), the screen is put right to follow the sound. */
+  var syncFixing = false, syncBad = 0, syncWarned = 0;
+
+  function syncSnap() {
+    var o = [];
+    try {
+      o.push("shown=" + (now ? now.title : "-"));
+      o.push("t=" + Math.round(au.currentTime) + "/" + (isFinite(au.duration) ? Math.round(au.duration) : "?"));
+      o.push(au.paused ? "audio paused" : "audio playing");
+      if (typeof want !== "undefined") o.push("want=" + want);
+      if (typeof msMode !== "undefined" && msMode && typeof seq !== "undefined" && seq.length && typeof curIdx === "function") {
+        var i = curIdx();
+        o.push("stream " + (i + 1) + "/" + seq.length + " [" + seq.map(function (x, k) { return (k === i ? "*" : "") + (x.s ? x.s.title : "?"); }).join(" > ") + "]");
+      } else if (typeof loadedId !== "undefined") {
+        o.push("loaded=" + loadedId + (now && loadedId !== now.id ? " (DIFFERS from shown)" : ""));
+      }
+    } catch (e) { o.push("snap failed: " + e.message); }
+    return o.join(" | ");
+  }
+
+  function syncCheck() {
+    try {
+      if (!now || now.online || now.local) { syncBad = 0; return; }
+      if (au.paused) return;                               // only while sound is playing
+      if (typeof upTrunc !== "undefined" && upTrunc) return;   // the queue is being re-lined up
+      var real = null;
+      if (typeof msMode !== "undefined" && msMode && typeof seq !== "undefined" && seq.length && typeof curIdx === "function") {
+        var e = seq[curIdx()];
+        real = e && e.s;
+      }
+      if (real && real.id !== now.id) {
+        syncBad++;
+        if (syncBad === 1) dlog("sync: MISMATCH screen=" + now.title + " sound=" + real.title + " | " + syncSnap());
+        if (syncBad >= 2) {
+          syncBad = 0;
+          dlog("sync: putting the screen right -> " + real.title);
+          syncFixing = true;
+          try { now = real; if (typeof trackChanged === "function") trackChanged(real); } finally { syncFixing = false; }
+        }
+        return;
+      }
+      syncBad = 0;
+      // normal mode: the loaded file differs from the shown song for a long time while sound plays -> leave a note only
+      if (typeof msMode !== "undefined" && !msMode && typeof loadedId !== "undefined" && loadedId && loadedId !== now.id) {
+        syncWarned++;
+        if (syncWarned === 4) dlog("sync: loaded file differs from the shown song for 12 s | " + syncSnap());
+      } else syncWarned = 0;
+    } catch (e) {}
+  }
+  if (typeof setInterval === "function") setInterval(syncCheck, 3000);
+  /* ---- end screen and sound ---- */
+
+  /* ---- move a song: to a Drive folder (admins) or to another playlist ---- */
+  var mvMode = "", mvId = "";
+
+  function mvClose() { var d = $("mvDlg"); if (d && d.open) d.close(); }
+
+  function openMoveFolder(id) {
+    var s = songById(id);
+    if (!s) return;
+    if (!isAdmin()) { toast("Only admins can move songs between folders."); return; }
+    mvMode = "folder"; mvId = id;
+    $("mvTitle").textContent = "📁 Move to folder";
+    $("mvNote").textContent = "“" + s.title + "”: the file is moved in your Google Drive.";
+    $("mvNewName").placeholder = "New folder name";
+    $("mvNew").classList.remove("hide");
+    $("mvList").innerHTML = '<div class="empty">Loading folders…</div>';
+    $("mvDlg").showModal();
+    call("listFolders", {}).then(function (j) {
+      if (!j || !j.ok) { $("mvList").innerHTML = '<div class="empty">' + esc2((j && j.error) || "Could not load the folders.") + "</div>"; return; }
+      var cur = String(s.fl || "");
+      $("mvList").innerHTML = j.folders.map(function (f) {
+        var here = (f.root ? "" : f.name) === cur;
+        return '<div class="x-item' + (here ? " on" : "") + '" ' + (here ? "" : 'data-mvf="' + esc2(f.id) + '"') + ' style="' + (here ? "opacity:.6;cursor:default" : "cursor:pointer") + '">' +
+          '<div class="t"><b>' + esc2(f.path) + "</b><span>" + f.count + " song" + (f.count === 1 ? "" : "s") + (here ? " · this song is here" : "") + "</span></div></div>";
+      }).join("") || '<div class="empty">No folders found.</div>';
+    }).catch(function () { $("mvList").innerHTML = '<div class="empty">Could not load the folders.</div>'; });
+  }
+
+  function moveToFolder(args) {
+    $("mvNote").textContent = "Moving…";
+    var req = { id: mvId };
+    if (args.folderId) req.folderId = args.folderId; else req.newName = args.newName;
+    call("moveSong", req).then(function (j) {
+      if (!j || !j.ok) { $("mvNote").textContent = (j && j.error) || "Could not move the song."; return; }
+      var s = songById(mvId);
+      if (s && j.song) { for (var k in j.song) s[k] = j.song[k]; }
+      mvClose();
+      try { refresh(); } catch (e) {}
+      toast(j.same ? "Already in “" + j.folder + "”" : "Moved to “" + j.folder + "”" + (j.created ? " (new folder)" : ""));
+    }).catch(function () { $("mvNote").textContent = "Could not reach the server."; });
+  }
+
+  function openMovePlaylist(id) {
+    var s = songById(id);
+    if (!s || plView === null) return;
+    mvMode = "pl"; mvId = id;
+    $("mvTitle").textContent = "➡ Move to another playlist";
+    $("mvNote").textContent = "“" + s.title + "” leaves “" + (pls[plView] ? pls[plView].name : "") + "” and goes to the playlist you pick.";
+    $("mvNewName").placeholder = "New playlist name";
+    $("mvNew").classList.remove("hide");
+    $("mvList").innerHTML = pls.map(function (p, i) {
+      return i === plView ? "" : '<div class="x-item" data-mvp="' + i + '" style="cursor:pointer"><div class="t"><b>' + esc2(p.name) + "</b><span>" +
+        p.ids.length + " song" + (p.ids.length === 1 ? "" : "s") + "</span></div></div>";
+    }).join("") || '<div class="empty">No other playlists yet. Type a name above to make one.</div>';
+    $("mvDlg").showModal();
+  }
+
+  function moveToPlaylist(target) {
+    var cur = pls[plView], dst = null;
+    if (typeof target === "number") dst = pls[target];
+    else {
+      var name = String(target || "").trim();
+      if (!name) return;
+      pls.forEach(function (p) { if (!dst && p.name.toLowerCase() === name.toLowerCase()) dst = p; });
+      if (!dst) { dst = { name: name, ids: [] }; pls.push(dst); }
+    }
+    if (!cur || !dst || dst === cur) return;
+    if (dst.ids.indexOf(mvId) < 0) dst.ids.push(mvId);
+    var i = cur.ids.indexOf(mvId);
+    if (i >= 0) cur.ids.splice(i, 1);
+    savePl();
+    mvClose();
+    try { refresh(); } catch (e) {}
+    toast("Moved to “" + dst.name + "”");
+  }
+  /* ---- end move ---- */
+
   // screen-off mode is always on (the switch is gone from the menu)
   try { localStorage.setItem("jmStream", "1"); } catch (e) {}
   try { msEnabled = true; if (typeof streamLabel === "function") streamLabel(); } catch (e) {}
@@ -1733,7 +1895,7 @@
   });
   au.addEventListener("pause", msState);
   au.addEventListener("ended", msState);
-  window.__jmFeatures = "2.14";
-  dlog("add-on v2.14 loaded");
-  console.log("Jus Music features add-on v2.14 ready");
+  window.__jmFeatures = "2.16";
+  dlog("add-on v2.16 loaded");
+  console.log("Jus Music features add-on v2.16 ready");
 })();
